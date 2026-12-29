@@ -1,0 +1,847 @@
+{
+  "version": 15,
+  "variables": [
+    {
+      "key": "Cluster",
+      "type": "query",
+      "visible": true,
+      "editable": true,
+      "multiple": false,
+      "input": "timeseries v = avg(k8s.node.memory.working_set), by:{k8s.cluster.name}, from:now()-7d\n| fields k8s.cluster.name",
+      "defaultValue": "kubernetes"
+    },
+    {
+      "key": "Namespace",
+      "type": "query",
+      "visible": true,
+      "editable": true,
+      "multiple": false,
+      "input": "data record(k8s.namespace.name = \"All\")\n| append [\n    timeseries v = avg(k8s.pod.memory.working_set), by:{k8s.namespace.name}, from:now()-7d, filter:{k8s.cluster.name == $Cluster}\n    | fields k8s.namespace.name\n    | sort k8s.namespace.name asc\n  ]",
+      "defaultValue": "All"
+    }
+  ],
+  "tiles": {
+    "0": {
+      "type": "markdown",
+      "title": "",
+      "content": "# Raspberry Pi 5 Kubernetes: Bindplane + OpenTelemetry Demo\nMetrics and logs from the Bindplane operator collectors (Node, Cluster, Gateway). The **OpenTelemetry Demo** section at the bottom fills in once the demo is sending traces through the gateway."
+    },
+    "1": {
+      "type": "markdown",
+      "title": "",
+      "content": "## Node"
+    },
+    "2": {
+      "title": "CPU used (% of allocatable)",
+      "type": "data",
+      "query": "timeseries { cpu = avg(k8s.node.cpu.usage), alloc = avg(k8s.node.allocatable_cpu) },\n  by:{k8s.node.name}, filter:{k8s.cluster.name == $Cluster}\n| fields cpu_pct = 100 * arrayAvg(cpu) / arrayAvg(alloc)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "3": {
+      "title": "Memory used (working set %)",
+      "type": "data",
+      "query": "timeseries { ws = avg(k8s.node.memory.working_set), avail = avg(k8s.node.memory.available) },\n  by:{k8s.node.name}, filter:{k8s.cluster.name == $Cluster}\n| fields mem_pct = 100 * arrayAvg(ws) / (arrayAvg(ws) + arrayAvg(avail))",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "4": {
+      "title": "Disk used (%)",
+      "type": "data",
+      "query": "timeseries { used = avg(k8s.node.filesystem.usage), cap = avg(k8s.node.filesystem.capacity) },\n  by:{k8s.node.name}, filter:{k8s.cluster.name == $Cluster}\n| fields disk_pct = 100 * arrayAvg(used) / arrayAvg(cap)",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "5": {
+      "title": "Node Ready (1 = yes)",
+      "type": "data",
+      "query": "timeseries r = min(k8s.node.condition_ready), by:{k8s.node.name}, filter:{k8s.cluster.name == $Cluster}\n| fields ready = arrayLast(arrayRemoveNulls(r))",
+      "visualization": "singleValue",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "6": {
+      "title": "Pods by phase",
+      "type": "data",
+      "query": "timeseries p = max(k8s.pod.phase), by:{k8s.namespace.name, k8s.pod.name}, filter:{k8s.cluster.name == $Cluster}\n| fieldsAdd phase = arrayLast(arrayRemoveNulls(p))\n| filter isNotNull(phase)\n| fieldsAdd phase = coalesce(if(phase == 1, \"Pending\"), if(phase == 2, \"Running\"), if(phase == 3, \"Succeeded\"), if(phase == 4, \"Failed\"), \"Unknown\")\n| summarize pods = count(), by:{phase}",
+      "visualization": "pieChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "7": {
+      "title": "Node memory (bytes)",
+      "type": "data",
+      "query": "timeseries { working_set = avg(k8s.node.memory.working_set), available = avg(k8s.node.memory.available) },\n  filter:{k8s.cluster.name == $Cluster}",
+      "visualization": "areaChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "8": {
+      "title": "Pod network, all pods (bytes/s)",
+      "type": "data",
+      "query": "timeseries bytes = sum(k8s.pod.network.io, rate:1s), by:{direction}, filter:{k8s.cluster.name == $Cluster}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "9": {
+      "type": "markdown",
+      "title": "",
+      "content": "## Workloads (use the Namespace filter to narrow down)"
+    },
+    "10": {
+      "title": "CPU by namespace (cores)",
+      "type": "data",
+      "query": "timeseries cpu = sum(k8s.pod.cpu.usage), by:{k8s.namespace.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace",
+      "visualization": "areaChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "11": {
+      "title": "Memory working set by namespace (bytes)",
+      "type": "data",
+      "query": "timeseries mem = sum(k8s.pod.memory.working_set), by:{k8s.namespace.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace",
+      "visualization": "areaChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "12": {
+      "title": "Container memory vs limit",
+      "type": "data",
+      "query": "timeseries ws = avg(container.memory.working_set), by:{k8s.namespace.name, k8s.pod.name, k8s.container.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| fieldsAdd working_set_mib = arrayLast(arrayRemoveNulls(ws)) / 1048576\n| join [\n    timeseries lim = avg(k8s.container.memory_limit), by:{k8s.namespace.name, k8s.pod.name, k8s.container.name}, filter:{k8s.cluster.name == $Cluster}\n    | fieldsAdd limit_mib = arrayLast(arrayRemoveNulls(lim)) / 1048576\n  ], on:{k8s.namespace.name, k8s.pod.name, k8s.container.name}, kind:leftOuter\n| fieldsAdd limit_mib = right.limit_mib\n| fieldsAdd pct_of_limit = if(isNotNull(limit_mib), 100 * working_set_mib / limit_mib)\n| fields k8s.namespace.name, k8s.pod.name, k8s.container.name, working_set_mib, limit_mib, pct_of_limit\n| sort working_set_mib desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "13": {
+      "title": "Container restarts",
+      "type": "data",
+      "query": "timeseries r = max(k8s.container.restarts), by:{k8s.namespace.name, k8s.pod.name, k8s.container.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| fieldsAdd rr = arrayRemoveNulls(r)\n| fields k8s.namespace.name, k8s.pod.name, k8s.container.name,\n    restarts_total = arrayLast(rr), restarts_in_timeframe = arrayLast(rr) - arrayFirst(rr)\n| sort restarts_in_timeframe desc, restarts_total desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "14": {
+      "title": "Deployments: available vs desired",
+      "type": "data",
+      "query": "timeseries { a = min(k8s.deployment.available), d = max(k8s.deployment.desired) },\n  by:{k8s.namespace.name, k8s.deployment.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| fields k8s.namespace.name, k8s.deployment.name, available = arrayLast(arrayRemoveNulls(a)), desired = arrayLast(arrayRemoveNulls(d))\n| fieldsAdd healthy = available >= desired\n| sort healthy asc, k8s.namespace.name asc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "15": {
+      "title": "DaemonSets: ready vs desired",
+      "type": "data",
+      "query": "timeseries { r = min(k8s.daemonset.ready_nodes), d = max(k8s.daemonset.desired_scheduled_nodes) },\n  by:{k8s.namespace.name, k8s.daemonset.name}, filter:{k8s.cluster.name == $Cluster}\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| fields k8s.namespace.name, k8s.daemonset.name, ready = arrayLast(arrayRemoveNulls(r)), desired = arrayLast(arrayRemoveNulls(d))",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "16": {
+      "type": "markdown",
+      "title": "",
+      "content": "## Bindplane collectors (namespace `bindplane`)"
+    },
+    "17": {
+      "title": "Collector CPU (cores)",
+      "type": "data",
+      "query": "timeseries cpu = avg(k8s.pod.cpu.usage), by:{k8s.pod.name}, filter:{k8s.cluster.name == $Cluster and k8s.namespace.name == \"bindplane\"}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "18": {
+      "title": "Collector memory working set (bytes)",
+      "type": "data",
+      "query": "timeseries mem = avg(k8s.pod.memory.working_set), by:{k8s.pod.name}, filter:{k8s.cluster.name == $Cluster and k8s.namespace.name == \"bindplane\"}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "19": {
+      "title": "Gateway HPA replicas",
+      "type": "data",
+      "query": "timeseries { current = max(k8s.hpa.current_replicas), desired = max(k8s.hpa.desired_replicas), max = max(k8s.hpa.max_replicas) },\n  filter:{k8s.cluster.name == $Cluster and k8s.hpa.name == \"gateway-collector\"}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "20": {
+      "title": "Collector warnings and errors",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.cluster.name == $Cluster and k8s.namespace.name == \"bindplane\"\n\n| fieldsAdd message = if(isNull(content) or content == \"\", msg, else: content)\n| fieldsAdd _k = substring(content, from:0, to:1), _kd = toLong(substring(content, from:1, to:5))\n| fieldsAdd level = coalesce(\n    if(contains(content, \"[INFO]\"), \"INFO\"),\n    if(contains(content, \"[WARNING]\"), \"WARN\"),\n    if(contains(content, \"[ERROR]\"), \"ERROR\"),\n    if(isNotNull(_kd) and _k == \"I\", \"INFO\"),\n    if(isNotNull(_kd) and _k == \"W\", \"WARN\"),\n    if(isNotNull(_kd) and (_k == \"E\" or _k == \"F\"), \"ERROR\"),\n    loglevel)\n| filter in(level, {\"WARN\", \"ERROR\", \"SEVERE\", \"FATAL\"})\n| fields timestamp, level, k8s.pod.name, message\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "21": {
+      "type": "markdown",
+      "title": "",
+      "content": "## Logs and Kubernetes events"
+    },
+    "22": {
+      "title": "Container log volume by namespace",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.cluster.name == $Cluster and contains(otel.scope.name, \"filelogreceiver\")\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| makeTimeseries records = count(), by:{k8s.namespace.name}",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "23": {
+      "title": "Container logs by level (corrected)",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.cluster.name == $Cluster and contains(otel.scope.name, \"filelogreceiver\")\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n\n| fieldsAdd message = if(isNull(content) or content == \"\", msg, else: content)\n| fieldsAdd _k = substring(content, from:0, to:1), _kd = toLong(substring(content, from:1, to:5))\n| fieldsAdd level = coalesce(\n    if(contains(content, \"[INFO]\"), \"INFO\"),\n    if(contains(content, \"[WARNING]\"), \"WARN\"),\n    if(contains(content, \"[ERROR]\"), \"ERROR\"),\n    if(isNotNull(_kd) and _k == \"I\", \"INFO\"),\n    if(isNotNull(_kd) and _k == \"W\", \"WARN\"),\n    if(isNotNull(_kd) and (_k == \"E\" or _k == \"F\"), \"ERROR\"),\n    loglevel)\n| makeTimeseries records = count(), by:{level}",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "24": {
+      "title": "Errors (corrected level)",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.cluster.name == $Cluster and contains(otel.scope.name, \"filelogreceiver\")\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n\n| fieldsAdd message = if(isNull(content) or content == \"\", msg, else: content)\n| fieldsAdd _k = substring(content, from:0, to:1), _kd = toLong(substring(content, from:1, to:5))\n| fieldsAdd level = coalesce(\n    if(contains(content, \"[INFO]\"), \"INFO\"),\n    if(contains(content, \"[WARNING]\"), \"WARN\"),\n    if(contains(content, \"[ERROR]\"), \"ERROR\"),\n    if(isNotNull(_kd) and _k == \"I\", \"INFO\"),\n    if(isNotNull(_kd) and _k == \"W\", \"WARN\"),\n    if(isNotNull(_kd) and (_k == \"E\" or _k == \"F\"), \"ERROR\"),\n    loglevel)\n| filter in(level, {\"ERROR\", \"SEVERE\", \"FATAL\"})\n| fields timestamp, level, k8s.namespace.name, k8s.pod.name, message\n| sort timestamp desc\n| limit 200",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "25": {
+      "title": "Kubernetes events",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.cluster.name == $Cluster and isNotNull(k8s.event.reason)\n| filter $Namespace == \"All\" or k8s.namespace.name == $Namespace\n| dedup k8s.event.uid\n| fields timestamp, k8s.namespace.name, k8s.object.kind, k8s.object.name, k8s.event.reason, content\n| sort timestamp desc\n| limit 200",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "26": {
+      "type": "markdown",
+      "title": "",
+      "content": "## OpenTelemetry Demo (namespace `otel-demo`)\nEmpty until Post 2. Pod tiles come from the Bindplane kubelet source; trace and log tiles come from the demo's own collector, matched on `k8s.namespace.name = otel-demo` or `service.namespace = opentelemetry-demo`. The load generator runs every 5 minutes, so expect bursts, not a flat line."
+    },
+    "27": {
+      "title": "Demo pod memory (bytes)",
+      "type": "data",
+      "query": "timeseries mem = avg(k8s.pod.memory.working_set), by:{k8s.pod.name}, filter:{k8s.cluster.name == $Cluster and k8s.namespace.name == \"otel-demo\"}",
+      "visualization": "areaChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "28": {
+      "title": "Demo pod CPU (cores)",
+      "type": "data",
+      "query": "timeseries cpu = avg(k8s.pod.cpu.usage), by:{k8s.pod.name}, filter:{k8s.cluster.name == $Cluster and k8s.namespace.name == \"otel-demo\"}",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "29": {
+      "title": "Requests per 5 min by service (server spans)",
+      "type": "data",
+      "query": "fetch spans\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| filter span.kind == \"server\"\n| makeTimeseries requests = count(), by:{service.name}, interval:5m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "30": {
+      "title": "p95 latency by service",
+      "type": "data",
+      "query": "fetch spans\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| filter span.kind == \"server\"\n| makeTimeseries p95 = percentile(duration, 95), by:{service.name}, interval:5m",
+      "visualization": "lineChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "31": {
+      "title": "Service summary",
+      "type": "data",
+      "query": "fetch spans\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| filter span.kind == \"server\"\n| summarize requests = count(), errors = countIf(span.status_code == \"error\"),\n    p50 = percentile(duration, 50), p95 = percentile(duration, 95), by:{service.name}\n| fieldsAdd error_pct = 100.0 * errors / requests\n| sort error_pct desc, requests desc",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "32": {
+      "title": "Slowest operations",
+      "type": "data",
+      "query": "fetch spans\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| summarize spans = count(), p95 = percentile(duration, 95), by:{service.name, span.name}\n| sort p95 desc\n| limit 25",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "33": {
+      "title": "Demo logs by service",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| makeTimeseries records = count(), by:{service.name}, interval:5m",
+      "visualization": "barChart",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    },
+    "34": {
+      "title": "Demo error logs",
+      "type": "data",
+      "query": "fetch logs\n| filter k8s.namespace.name == \"otel-demo\" or service.namespace == \"opentelemetry-demo\"\n| filter in(loglevel, {\"ERROR\", \"SEVERE\", \"FATAL\"})\n| fields timestamp, service.name, loglevel, content, trace_id\n| sort timestamp desc\n| limit 100",
+      "visualization": "table",
+      "visualizationSettings": {},
+      "querySettings": {
+        "maxResultRecords": 1000,
+        "defaultScanLimitGbytes": 500,
+        "maxResultMegaBytes": 1,
+        "defaultSamplingRatio": 10,
+        "enableSampling": false
+      },
+      "davis": {
+        "enabled": false,
+        "davisVisualization": {
+          "isAvailable": true
+        }
+      }
+    }
+  },
+  "layouts": {
+    "0": {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 2
+    },
+    "1": {
+      "x": 0,
+      "y": 2,
+      "w": 24,
+      "h": 1
+    },
+    "2": {
+      "x": 0,
+      "y": 3,
+      "w": 4,
+      "h": 3
+    },
+    "3": {
+      "x": 4,
+      "y": 3,
+      "w": 4,
+      "h": 3
+    },
+    "4": {
+      "x": 8,
+      "y": 3,
+      "w": 4,
+      "h": 3
+    },
+    "5": {
+      "x": 12,
+      "y": 3,
+      "w": 4,
+      "h": 3
+    },
+    "6": {
+      "x": 16,
+      "y": 3,
+      "w": 8,
+      "h": 3
+    },
+    "7": {
+      "x": 0,
+      "y": 6,
+      "w": 12,
+      "h": 5
+    },
+    "8": {
+      "x": 12,
+      "y": 6,
+      "w": 12,
+      "h": 5
+    },
+    "9": {
+      "x": 0,
+      "y": 11,
+      "w": 24,
+      "h": 1
+    },
+    "10": {
+      "x": 0,
+      "y": 12,
+      "w": 12,
+      "h": 5
+    },
+    "11": {
+      "x": 12,
+      "y": 12,
+      "w": 12,
+      "h": 5
+    },
+    "12": {
+      "x": 0,
+      "y": 17,
+      "w": 14,
+      "h": 6
+    },
+    "13": {
+      "x": 14,
+      "y": 17,
+      "w": 10,
+      "h": 6
+    },
+    "14": {
+      "x": 0,
+      "y": 23,
+      "w": 12,
+      "h": 5
+    },
+    "15": {
+      "x": 12,
+      "y": 23,
+      "w": 12,
+      "h": 5
+    },
+    "16": {
+      "x": 0,
+      "y": 28,
+      "w": 24,
+      "h": 1
+    },
+    "17": {
+      "x": 0,
+      "y": 29,
+      "w": 8,
+      "h": 5
+    },
+    "18": {
+      "x": 8,
+      "y": 29,
+      "w": 8,
+      "h": 5
+    },
+    "19": {
+      "x": 16,
+      "y": 29,
+      "w": 8,
+      "h": 5
+    },
+    "20": {
+      "x": 0,
+      "y": 34,
+      "w": 24,
+      "h": 5
+    },
+    "21": {
+      "x": 0,
+      "y": 39,
+      "w": 24,
+      "h": 1
+    },
+    "22": {
+      "x": 0,
+      "y": 40,
+      "w": 12,
+      "h": 5
+    },
+    "23": {
+      "x": 12,
+      "y": 40,
+      "w": 12,
+      "h": 5
+    },
+    "24": {
+      "x": 0,
+      "y": 45,
+      "w": 12,
+      "h": 6
+    },
+    "25": {
+      "x": 12,
+      "y": 45,
+      "w": 12,
+      "h": 6
+    },
+    "26": {
+      "x": 0,
+      "y": 51,
+      "w": 24,
+      "h": 2
+    },
+    "27": {
+      "x": 0,
+      "y": 53,
+      "w": 12,
+      "h": 5
+    },
+    "28": {
+      "x": 12,
+      "y": 53,
+      "w": 12,
+      "h": 5
+    },
+    "29": {
+      "x": 0,
+      "y": 58,
+      "w": 12,
+      "h": 5
+    },
+    "30": {
+      "x": 12,
+      "y": 58,
+      "w": 12,
+      "h": 5
+    },
+    "31": {
+      "x": 0,
+      "y": 63,
+      "w": 12,
+      "h": 6
+    },
+    "32": {
+      "x": 12,
+      "y": 63,
+      "w": 12,
+      "h": 6
+    },
+    "33": {
+      "x": 0,
+      "y": 69,
+      "w": 12,
+      "h": 5
+    },
+    "34": {
+      "x": 12,
+      "y": 69,
+      "w": 12,
+      "h": 5
+    }
+  }
+}
